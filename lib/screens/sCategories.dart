@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lab2/models/category.dart';
 import 'package:lab2/services/api.dart';
 import 'package:lab2/widgets/categories_grid.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../models/meal.dart';
 
@@ -26,7 +27,32 @@ class _CategoriesScreenState extends State<CategoriesScreen>{
   void initState() {
     super.initState();
     loadCategories();
+    _setupFirebaseNotifications();
   }
+
+  Future<void> _setupFirebaseNotifications() async {
+    final messaging = FirebaseMessaging.instance;
+
+    await messaging.requestPermission();
+
+    final fcmToken = await messaging.getToken();
+    debugPrint("🔥 FCM TOKEN: $fcmToken");
+
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      if (!mounted) return;
+
+      final notification = message.notification;
+      final title = notification?.title ?? 'New Notification';
+      final body = notification?.body ?? '';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$title\n$body'),
+        ),
+      );
+    });
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -37,8 +63,11 @@ class _CategoriesScreenState extends State<CategoriesScreen>{
         actions: [
           IconButton(onPressed: () async {
             final Meal random_meal = await apiService.fetchRanomMeal();
-            Navigator.pushNamed(context, '/mealDetails',arguments: random_meal);
-          }, icon: Icon(Icons.set_meal), tooltip: 'Random recipe',)
+            Navigator.pushNamed(context, '/mealDetails');
+          }, icon: Icon(Icons.set_meal), tooltip: 'Random recipe',),
+          IconButton(onPressed: (){
+            Navigator.pushNamed(context, '/favorites');
+          }, icon: Icon(Icons.favorite)),
         ],
       ),
       body: isLoading
